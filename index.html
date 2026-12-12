@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fox Score">
-<link id="apple-icon" rel="apple-touch-icon">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json">
 <title>The Fox in the Forest – Score Pad</title>
 <style>
@@ -452,6 +452,8 @@
     font-size: 0.88rem;
   }
 
+  .disclaimer { font-size: 0.72rem; color: var(--muted); text-align: center; margin: 18px 0 0; }
+
   details {
     background: var(--card);
     border: 1px solid var(--border);
@@ -618,6 +620,8 @@
     Use <strong>Bonus / Penalty</strong> for card effects (e.g. Treasure +1 pt per trick won, or negative points), or use <strong>Quick Adj</strong> on a player card anytime.
   </div>
 </details>
+
+<p class="disclaimer">Unofficial fan-made tool for personal use. Not affiliated with, authorised or endorsed by the makers of the game or any rights holder. All names and trademarks belong to their respective owners.</p>
 
 <script>
   const STORAGE_KEY = 'fox_in_the_forest_scorepad_v2';
@@ -885,67 +889,9 @@
     }
   }
 
-  // Self-contained PWA Setup (Manifest + SVG Icon + Offline Service Worker)
-  (function initPWA() {
-    const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-      <rect width="512" height="512" rx="112" fill="#8c3b19"/>
-      <polygon points="116,136 184,244 104,264" fill="#d96b38"/>
-      <polygon points="396,136 328,244 408,264" fill="#d96b38"/>
-      <polygon points="128,156 172,232 118,246" fill="#2c241e"/>
-      <polygon points="384,156 340,232 394,246" fill="#2c241e"/>
-      <polygon points="104,264 256,196 408,264 256,412" fill="#e67e45"/>
-      <polygon points="104,264 206,298 256,412" fill="#faf8f5"/>
-      <polygon points="408,264 306,298 256,412" fill="#faf8f5"/>
-      <circle cx="256" cy="404" r="18" fill="#2c241e"/>
-      <circle cx="196" cy="284" r="14" fill="#2c241e"/>
-      <circle cx="316" cy="284" r="14" fill="#2c241e"/>
-    </svg>`;
-    const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
-    const appleIcon = document.getElementById('apple-icon');
-    if (appleIcon) appleIcon.href = iconUrl;
-
-    const manifest = {
-      name: 'The Fox in the Forest – Score Pad',
-      short_name: 'Fox Score',
-      start_url: location.href,
-      display: 'standalone',
-      background_color: '#faf8f5',
-      theme_color: '#8c3b19',
-      icons: [{
-        src: iconUrl,
-        sizes: '512x512',
-        type: 'image/svg+xml',
-        purpose: 'any maskable'
-      }]
-    };
-    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-    const manifestEl = document.getElementById('pwa-manifest');
-    if (manifestEl) manifestEl.href = URL.createObjectURL(manifestBlob);
-
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      const swCode = `
-        const CACHE = 'fox-scorepad-v2';
-        self.addEventListener('install', e => {
-          e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'])));
-          self.skipWaiting();
-        });
-        self.addEventListener('activate', e => {
-          e.waitUntil(self.clients.claim());
-        });
-        self.addEventListener('fetch', e => {
-          e.respondWith(
-            caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
-              const copy = res.clone();
-              caches.open(CACHE).then(c => c.put(e.request, copy));
-              return res;
-            }).catch(() => caches.match('./')))
-          );
-        });
-      `;
-      const swBlob = new Blob([swCode], { type: 'application/javascript' });
-      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-    }
-  })();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 
   loadState();
   syncTricks(1);
