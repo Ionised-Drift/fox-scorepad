@@ -359,29 +359,6 @@
     color: var(--red);
   }
 
-  .quick-pills {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    margin: 10px 0 14px;
-  }
-
-  .pill {
-    padding: 6px 0;
-    font-size: 0.8rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text);
-    font-weight: 600;
-  }
-
-  .pill.active {
-    background: var(--primary);
-    color: #fff;
-    border-color: var(--primary);
-  }
-
   .btn-add {
     width: 100%;
     padding: 12px;
@@ -391,6 +368,10 @@
   }
 
   .btn-add:hover { background: var(--primary-dark); }
+  .btn-add:disabled { opacity: 0.45; cursor: not-allowed; }
+  .trick-count { text-transform: none; letter-spacing: 0; }
+  .trick-count.done { color: var(--green); }
+  .trick-count.over { color: var(--red); }
 
   .history-card {
     background: var(--card);
@@ -535,7 +516,7 @@
 <div class="round-input">
   <div class="round-header">
     <span>Round <span id="nextRoundNum">1</span> Tricks</span>
-    <span>Total = 13</span>
+    <span id="trickCount" class="trick-count">0 of 13 counted</span>
   </div>
 
   <div class="trick-block">
@@ -543,13 +524,13 @@
       <span class="pname" id="p1Label">Player 1</span>
       <div class="stepper">
         <button class="btn-step" onclick="stepTricks(1, -1)" aria-label="Decrease Player 1 tricks">−</button>
-        <input type="number" id="p1Tricks" min="0" max="13" value="6" oninput="syncTricks(1)">
+        <input type="number" id="p1Tricks" min="0" max="13" value="0" oninput="syncTricks(1)">
         <button class="btn-step" onclick="stepTricks(1, 1)" aria-label="Increase Player 1 tricks">+</button>
       </div>
     </div>
     <div class="tier-preview">
-      <span id="p1Tier">Defeated</span>
-      <span class="tier-pts" id="p1PreviewPts">Tricks: +3 pts</span>
+      <span id="p1Tier">Counting…</span>
+      <span class="tier-pts" id="p1PreviewPts">—</span>
     </div>
     <div class="bonus-row">
       <span class="bonus-label">Bonus / Penalty:</span>
@@ -558,7 +539,7 @@
         <input type="number" id="p1Bonus" value="0" step="1" oninput="updatePreview()">
         <button class="btn-bonus-step" onclick="stepBonus(1, 1)" aria-label="Add bonus point">+1</button>
       </div>
-      <span class="round-total-badge" id="p1RoundTotal">Total: +3</span>
+      <span class="round-total-badge" id="p1RoundTotal">Total: —</span>
     </div>
   </div>
 
@@ -567,13 +548,13 @@
       <span class="pname" id="p2Label">Player 2</span>
       <div class="stepper">
         <button class="btn-step" onclick="stepTricks(2, -1)" aria-label="Decrease Player 2 tricks">−</button>
-        <input type="number" id="p2Tricks" min="0" max="13" value="7" oninput="syncTricks(2)">
+        <input type="number" id="p2Tricks" min="0" max="13" value="0" oninput="syncTricks(2)">
         <button class="btn-step" onclick="stepTricks(2, 1)" aria-label="Increase Player 2 tricks">+</button>
       </div>
     </div>
     <div class="tier-preview">
-      <span id="p2Tier">Victorious</span>
-      <span class="tier-pts" id="p2PreviewPts">Tricks: +6 pts</span>
+      <span id="p2Tier">Counting…</span>
+      <span class="tier-pts" id="p2PreviewPts">—</span>
     </div>
     <div class="bonus-row">
       <span class="bonus-label">Bonus / Penalty:</span>
@@ -582,13 +563,11 @@
         <input type="number" id="p2Bonus" value="0" step="1" oninput="updatePreview()">
         <button class="btn-bonus-step" onclick="stepBonus(2, 1)" aria-label="Add bonus point">+1</button>
       </div>
-      <span class="round-total-badge" id="p2RoundTotal">Total: +6</span>
+      <span class="round-total-badge" id="p2RoundTotal">Total: —</span>
     </div>
   </div>
 
-  <div class="quick-pills" id="quickPills"></div>
-
-  <button class="btn-add" onclick="addRound()">Record Round</button>
+  <button class="btn-add" id="recordBtn" onclick="addRound()">Record Round</button>
 </div>
 
 <div class="history-card">
@@ -627,20 +606,6 @@
   const STORAGE_KEY = 'fox_in_the_forest_scorepad_v2';
   let rounds = [];
 
-  // Build quick-select buttons 0-13 for Player 1 tricks
-  const pillsContainer = document.getElementById('quickPills');
-  for (let i = 0; i <= 13; i++) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pill';
-    btn.textContent = i;
-    btn.onclick = () => {
-      document.getElementById('p1Tricks').value = i;
-      syncTricks(1);
-    };
-    pillsContainer.appendChild(btn);
-  }
-
   function getScoreInfo(tricks) {
     if (tricks <= 3) return { pts: 6, label: 'Humble (0–3)' };
     if (tricks === 4) return { pts: 1, label: 'Defeated (4)' };
@@ -656,12 +621,19 @@
     return '0';
   }
 
+  function trickInput(player) {
+    return document.getElementById(player === 1 ? 'p1Tricks' : 'p2Tricks');
+  }
+
+  function readTricks(player) {
+    return Math.max(0, Math.min(13, parseInt(trickInput(player).value, 10) || 0));
+  }
+
+  // Each player counts their own tricks. A player can never go above what is left of the 13.
   function stepTricks(player, delta) {
-    const input = document.getElementById(player === 1 ? 'p1Tricks' : 'p2Tricks');
-    const current = parseInt(input.value, 10) || 0;
-    const next = Math.max(0, Math.min(13, current + delta));
-    input.value = next;
-    syncTricks(player);
+    const other = readTricks(player === 1 ? 2 : 1);
+    trickInput(player).value = Math.max(0, Math.min(13 - other, readTricks(player) + delta));
+    updatePreview();
   }
 
   function stepBonus(player, delta) {
@@ -671,54 +643,51 @@
     updatePreview();
   }
 
-  function syncTricks(changedPlayer) {
-    const p1Input = document.getElementById('p1Tricks');
-    const p2Input = document.getElementById('p2Tricks');
-    if (changedPlayer === 1) {
-      let val = Math.max(0, Math.min(13, parseInt(p1Input.value, 10) || 0));
-      p1Input.value = val;
-      p2Input.value = 13 - val;
-    } else {
-      let val = Math.max(0, Math.min(13, parseInt(p2Input.value, 10) || 0));
-      p2Input.value = val;
-      p1Input.value = 13 - val;
-    }
+  function syncTricks(player) {
+    const other = readTricks(player === 1 ? 2 : 1);
+    trickInput(player).value = Math.min(readTricks(player), 13 - other);
     updatePreview();
   }
 
   function updatePreview() {
-    const t1 = Math.max(0, Math.min(13, parseInt(document.getElementById('p1Tricks').value, 10) || 0));
-    const t2 = 13 - t1;
+    const t1 = readTricks(1);
+    const t2 = readTricks(2);
+    const counted = t1 + t2;
+    const complete = counted === 13;
     const b1 = parseInt(document.getElementById('p1Bonus').value, 10) || 0;
     const b2 = parseInt(document.getElementById('p2Bonus').value, 10) || 0;
 
-    const info1 = getScoreInfo(t1);
-    const info2 = getScoreInfo(t2);
+    const countEl = document.getElementById('trickCount');
+    countEl.textContent = complete ? '13 of 13 counted ✓' : counted + ' of 13 counted';
+    countEl.classList.toggle('done', complete);
+    document.getElementById('recordBtn').disabled = !complete;
 
-    const tot1 = info1.pts + b1;
-    const tot2 = info2.pts + b2;
-
-    document.getElementById('p1Tier').textContent = info1.label;
-    document.getElementById('p1PreviewPts').textContent = `Tricks: +${info1.pts}`;
-    document.getElementById('p2Tier').textContent = info2.label;
-    document.getElementById('p2PreviewPts').textContent = `Tricks: +${info2.pts}`;
-
-    const badge1 = document.getElementById('p1RoundTotal');
-    badge1.textContent = `Total: ${formatSigned(tot1)}`;
-    badge1.classList.toggle('negative', tot1 < 0);
-
-    const badge2 = document.getElementById('p2RoundTotal');
-    badge2.textContent = `Total: ${formatSigned(tot2)}`;
-    badge2.classList.toggle('negative', tot2 < 0);
-
-    document.querySelectorAll('.pill').forEach((pill, idx) => {
-      pill.classList.toggle('active', idx === t1);
-    });
+    const show = (n, tricks, bonus) => {
+      const tier = document.getElementById('p' + n + 'Tier');
+      const pts = document.getElementById('p' + n + 'PreviewPts');
+      const badge = document.getElementById('p' + n + 'RoundTotal');
+      if (!complete) {
+        tier.textContent = 'Counting…';
+        pts.textContent = '—';
+        badge.textContent = 'Total: —';
+        badge.classList.remove('negative');
+        return;
+      }
+      const info = getScoreInfo(tricks);
+      const total = info.pts + bonus;
+      tier.textContent = info.label;
+      pts.textContent = 'Tricks: +' + info.pts;
+      badge.textContent = 'Total: ' + formatSigned(total);
+      badge.classList.toggle('negative', total < 0);
+    };
+    show(1, t1, b1);
+    show(2, t2, b2);
   }
 
   function addRound() {
-    const t1 = Math.max(0, Math.min(13, parseInt(document.getElementById('p1Tricks').value, 10) || 0));
-    const t2 = 13 - t1;
+    const t1 = readTricks(1);
+    const t2 = readTricks(2);
+    if (t1 + t2 !== 13) return;
     const b1 = parseInt(document.getElementById('p1Bonus').value, 10) || 0;
     const b2 = parseInt(document.getElementById('p2Bonus').value, 10) || 0;
     const base1 = getScoreInfo(t1).pts;
@@ -734,10 +703,16 @@
       pts2: base2 + b2
     });
 
+    resetEntry();
+    saveAndRender();
+  }
+
+  function resetEntry() {
+    trickInput(1).value = 0;
+    trickInput(2).value = 0;
     document.getElementById('p1Bonus').value = 0;
     document.getElementById('p2Bonus').value = 0;
     updatePreview();
-    saveAndRender();
   }
 
   function addStandaloneAdj(player, delta) {
@@ -772,9 +747,7 @@
       return;
     }
     rounds = [];
-    document.getElementById('p1Bonus').value = 0;
-    document.getElementById('p2Bonus').value = 0;
-    updatePreview();
+    resetEntry();
     saveAndRender();
   }
 
@@ -894,7 +867,7 @@
   }
 
   loadState();
-  syncTricks(1);
+  updatePreview();
   render();
 </script>
 </body>

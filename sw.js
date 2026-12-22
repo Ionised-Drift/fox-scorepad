@@ -1,5 +1,5 @@
 // Cache-first app shell so the score pad works offline. Bump VERSION to push an update to phones.
-const VERSION = 'fox-v3';
+const VERSION = 'fox-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
